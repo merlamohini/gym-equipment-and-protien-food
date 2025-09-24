@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Gym Equipment & Protein Foods</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#111827; --muted:#94a3b8; --text:#e5e7eb; --accent:#22c55e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;
+       background:linear-gradient(180deg,#0b1224,#0f172a 30%);
+       color:var(--text)}
+  header{position:sticky; top:0; z-index:20; background:#0b1224dd; backdrop-filter:blur(8px); border-bottom:1px solid #1f2937}
+  .wrap{max-width:1100px; margin:0 auto; padding:14px 16px}
+  h1{margin:0; font-size:1.35rem; letter-spacing:.3px}
+  .sub{color:var(--muted); font-size:.9rem}
+  .toolbar{display:grid; grid-template-columns:1fr 130px 130px; gap:10px; margin-top:10px}
+  .toolbar input,.toolbar select{width:100%; padding:10px 12px; border-radius:12px; border:1px solid #243041; background:#0f1a2f; color:var(--text)}
+  .tabs{display:flex; gap:8px; margin-top:12px}
+  .tab{padding:8px 12px; border-radius:999px; background:#0f1a2f; border:1px solid #22314a; cursor:pointer; user-select:none}
+  .tab.active{background:#163153; border-color:#2b4b7a}
+  main{padding:18px 16px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px}
+  .card{background:var(--card); border:1px solid #1f2937; border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px; transition:transform .15s ease, box-shadow .15s ease}
+  .card:hover{transform:translateY(-2px); box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .thumb{font-size:42px; line-height:1; text-align:center; padding:18px 0; background:#0f1a2f; border-radius:12px; border:1px dashed #22314a}
+  .title{font-weight:700; font-size:1rem}
+  .meta{color:var(--muted); font-size:.9rem}
+  .row{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .price{font-weight:800}
+  button{cursor:pointer; padding:9px 12px; border-radius:12px; border:1px solid #2a3a53; background:#13233e; color:var(--text)}
+  button.primary{background:linear-gradient(90deg,#166534,#22c55e); border:none; font-weight:700}
+  .pill{font-size:.75rem; padding:4px 8px; border-radius:999px; border:1px solid #28405d; color:#c7d2fe; background:#0f1a2f}
+  .panel{display:flex; gap:12px; flex-wrap:wrap; margin:10px 0 18px}
+  .cart{position:fixed; right:16px; bottom:16px; background:#0f1a2f; border:1px solid #1f2937; padding:12px 14px; border-radius:16px; width:min(90vw,320px)}
+  .cart h3{margin:0 0 8px 0; font-size:1rem}
+  .cart-list{max-height:220px; overflow:auto; border-top:1px dashed #233047; margin-top:8px; padding-top:8px}
+  .cart-item{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0}
+  .muted{color:var(--muted)}
+  .empty{opacity:.7; font-style:italic}
+  @media (max-width:720px){
+    .toolbar{grid-template-columns:1fr}
+    .cart{position:sticky; bottom:auto; width:auto; margin-top:16px}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>🏋️ Gym Equipment & 🥗 Protein Foods</h1>
+      <div class="sub">Search, filter, sort, and add to a simple cart. Prices are sample INR.</div>
+
+      <div class="toolbar">
+        <input id="q" placeholder="Search items (e.g., 'dumbbell', 'whey', 'chicken')" />
+        <select id="category">
+          <option value="all">All categories</option>
+          <option value="equipment">Gym Equipment</option>
+          <option value="food">Protein Foods</option>
+        </select>
+        <select id="sort">
+          <option value="featured">Sort: Featured</option>
+          <option value="price-asc">Price: Low → High</option>
+          <option value="price-desc">Price: High → Low</option>
+          <option value="protein-desc">Protein: High → Low (foods)</option>
+        </select>
+      </div>
+
+      <div class="tabs" id="typeTabs"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="panel">
+      <span class="pill">Tip: Click “Add” to drop items into the cart.</span>
+      <span class="pill">Protein shown per typical serving (foods only).</span>
+    </div>
+    <div id="grid" class="grid"></div>
+  </main>
+
+  <aside class="cart" id="cart">
+    <h3>🧺 Your Cart</h3>
+    <div class="cart-list" id="cartList"></div>
+    <div class="row" style="margin-top:8px">
+      <div>
+        <div class="muted">Items: <b id="cartCount">0</b></div>
+        <div>Total: <b id="cartTotal">₹0</b></div>
+      </div>
+      <button class="primary" id="checkoutBtn">Checkout</button>
+    </div>
+  </aside>
+
+<script>
+/* ---------- Data ---------- */
+const rupee = n => "₹" + n.toLocaleString("en-IN");
+
+const EQUIPMENT = [
+  {id:"eq-db",   name:"Adjustable Dumbbells (pair)", price:3999, type:"Strength", icon:"🏋️"},
+  {id:"eq-bench",name:"Flat/Incline Bench",         price:5499, type:"Strength", icon:"🛋️"},
+  {id:"eq-bar",  name:"Olympic Barbell 20kg",       price:6999, type:"Strength", icon:"➖"},
+  {id:"eq-plates",name:"Weight Plates 50kg set",    price:7999, type:"Strength", icon:"🛞"},
+  {id:"eq-rack", name:"Power Rack (Half)",          price:15999,type:"Strength", icon:"🏗️"},
+  {id:"eq-mat",  name:"Yoga/Workout Mat",           price:799,  type:"Mobility", icon:"🧘"},
+  {id:"eq-skip", name:"Skipping Rope",              price:299,  type:"Cardio",   icon:"🪢"},
+  {id:"eq-bike", name:"Air Bike",                   price:12999,type:"Cardio",   icon:"🚴"},
+  {id:"eq-row",  name:"Rowing Machine",             price:22999,type:"Cardio",   icon:"🚣"},
+  {id:"eq-kb",   name:"Kettlebell 12kg",            price:2499, type:"Strength", icon:"🥚"},
+  {id:"eq-tubes",name:"Resistance Bands Set",       price:1199, type:"Mobility", icon:"🧶"},
+  {id:"eq-pull", name:"Pull-up Bar (Doorway)",      price:1499, type:"Strength", icon:"🪜"},
+];
+
+const FOODS = [
+  {id:"fd-whey",   name:"Whey Protein (1kg)",       price:1799, protein:24, type:"Supplement", icon:"🧴"},
+  {id:"fd-iso",    name:"Isolate Whey (1kg)",       price:2399, protein:27, type:"Supplement", icon:"🧪"},
+  {id:"fd-chicken",name:"Chicken Breast (200g)",    price:120,  protein:42, type:"Meat",       icon:"🍗"},
+  {id:"fd-egg",    name:"Eggs (3 whole)",           price:30,   protein:18, type:"Eggs",       icon:"🥚"},
+  {id:"fd-paneer", name:"Paneer (100g)",            price:75,   protein:18, type:"Dairy",      icon:"🧀"},
+  {id:"fd-milk",   name:"Skim Milk (250ml)",        price:25,   protein:9,  type:"Dairy",      icon:"🥛"},
+  {id:"fd-greek",  name:"Greek Curd (170g)",        price:65,   protein:17, type:"Dairy",      icon:"🍶"},
+  {id:"fd-tofu",   name:"Tofu (150g)",              price:55,   protein:15, type:"Veg",        icon:"🧊"},
+  {id:"fd-dal",    name:"Cooked Dal (200g)",        price:40,   protein:14, type:"Veg",        icon:"🍲"},
+  {id:"fd-chana",  name:"Roasted Chana (50g)",      price:20,   protein:10, type:"Snack",      icon:"🥜"},
+  {id:"fd-peanut", name:"Peanut Butter (2 tbsp)",   price:18,   protein:8,  type:"Snack",      icon:"🥪"},
+  {id:"fd-fish",   name:"Rohu Fish (150g)",         price:110,  protein:28, type:"Fish",       icon:"🐟"},
+];
+
+const CATALOG = [
+  ...EQUIPMENT.map(x => ({...x, category:"equipment"})),
+  ...FOODS    .map(x => ({...x, category:"food"})),
+];
+
+/* ---------- UI State ---------- */
+const state = {
+  q: "",
+  category: "all",
+  sort: "featured",
+  type: "all",   // for tabs (Strength/Cardio/etc or Meat/Dairy/etc)
+  cart: []
+};
+
+/* ---------- Helpers ---------- */
+const el = sel => document.querySelector(sel);
+const grid = el("#grid");
+const cartList = el("#cartList");
+const formatProtein = p => p ? `${p}g protein` : null;
+
+function currentList(){
+  let items = CATALOG.slice();
+
+  // category filter
+  if(state.category !== "all"){
+    items = items.filter(i => i.category === state.category);
+  }
+
+  // type tabs filter
+  if(state.type !== "all"){
+    items = items.filter(i => i.type === state.type);
+  }
+
+  // search
+  if(state.q.trim()){
+    const q = state.q.toLowerCase();
+    items = items.filter(i =>
+      (i.name + " " + (i.type||"") + " " + (i.category||"")).toLowerCase().includes(q)
+    );
+  }
+
+  // sort
+  if(state.sort === "price-asc")      items.sort((a,b)=>a.price-b.price);
+  else if(state.sort === "price-desc")items.sort((a,b)=>b.price-a.price);
+  else if(state.sort === "protein-desc")items.sort((a,b)=>(b.protein||0)-(a.protein||0));
+
+  return items;
+}
+
+/* ---------- Render ---------- */
+function renderTabs(){
+  const tabs = el("#typeTabs");
+  const pool = (state.category==="equipment"?EQUIPMENT: state.category==="food"?FOODS : CATALOG);
+  const types = ["all", ...Array.from(new Set(pool.map(i=>i.type)))];
+  tabs.innerHTML = "";
+  types.forEach(t=>{
+    const b = document.createElement("div");
+    b.className = "tab" + (state.type===t ? " active":"");
+    b.textContent = t[0].toUpperCase() + t.slice(1);
+    b.onclick = ()=>{ state.type=t; renderAll(); }
+    tabs.appendChild(b);
+  });
+}
+
+function renderCatalog(){
+  const items = currentList();
+  grid.innerHTML = "";
+  if(!items.length){
+    grid.innerHTML = `<div class="card"><div class="empty">No items found. Try clearing filters.</div></div>`;
+    return;
+  }
+  for(const it of items){
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="thumb" aria-hidden="true">${it.icon||"🛍️"}</div>
+      <div class="title">${it.name}</div>
+      <div class="meta">
+        <span class="pill">${it.category==="equipment"?"Equipment":"Food"}</span>
+        <span class="pill">${it.type}</span>
+        ${it.protein? `<span class="pill">${formatProtein(it.protein)}</span>` : ""}
+      </div>
+      <div class="row">
+        <div class="price">${rupee(it.price)}</div>
+        <button class="primary" data-id="${it.id}">Add</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  }
+
+  // attach add handlers
+  grid.querySelectorAll("button[data-id]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const item = CATALOG.find(x=>x.id===btn.dataset.id);
+      const entry = state.cart.find(c=>c.id===item.id);
+      if(entry) entry.qty += 1; else state.cart.push({id:item.id, name:item.name, price:item.price, qty:1});
+      renderCart();
+    };
+  });
+}
+
+function renderCart(){
+  cartList.innerHTML = "";
+  if(!state.cart.length){
+    cartList.innerHTML = `<div class="empty">Your cart is empty.</div>`;
+  }else{
+    state.cart.forEach(c=>{
+      const row = document.createElement("div");
+      row.className = "cart-item";
+      row.innerHTML = `
+        <div style="flex:1">
+          <div>${c.name}</div>
+          <div class="muted">x${c.qty} • ${rupee(c.price)} each</div>
+        </div>
+        <div>${rupee(c.qty*c.price)}</div>
+        <button aria-label="remove" data-remove="${c.id}">✖</button>
+      `;
+      cartList.appendChild(row);
+    });
+  }
+  el("#cartCount").textContent = state.cart.reduce((a,b)=>a+b.qty,0);
+  el("#cartTotal").textContent = rupee(state.cart.reduce((a,b)=>a+b.qty*b.price,0));
+
+  // remove handlers
+  cartList.querySelectorAll("button[data-remove]").forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = btn.dataset.remove;
+      state.cart = state.cart.filter(c=>c.id!==id);
+      renderCart();
+    }
+  });
+}
+
+function renderAll(){
+  renderTabs();
+  renderCatalog();
+  renderCart();
+}
+
+/* ---------- Events ---------- */
+el("#q").addEventListener("input", e => { state.q = e.target.value; renderCatalog(); });
+el("#category").addEventListener("change", e => { state.category = e.target.value; state.type="all"; renderAll(); });
+el("#sort").addEventListener("change", e => { state.sort = e.target.value; renderCatalog(); });
+el("#checkoutBtn").addEventListener("click", ()=>{
+  if(!state.cart.length){ alert("Cart is empty."); return; }
+  alert("This is a demo.\n\nItems: " + state.cart.length + "\nTotal: " + el("#cartTotal").textContent + "\n\nAdd real checkout as needed.");
+});
+
+/* ---------- Init ---------- */
+renderAll();
+</script>
+</body>
+</html>
